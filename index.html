@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>你好，我是 ljx</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --text: #1f2430;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --accent: #4f46e5;
+    --accent-soft: #eef2ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --surface: #191c22;
+      --text: #eef0f4;
+      --muted: #9aa1ad;
+      --border: #2a2f38;
+      --accent: #8b83ff;
+      --accent-soft: #23213a;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .wrap { width: min(720px, 90%); margin: 0 auto; }
+  header { padding: 2.5rem 0 1rem; }
+  .badge {
+    display: inline-block;
+    font-size: 0.8rem;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    margin-bottom: 1.5rem;
+  }
+  h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.2; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .lead { color: var(--muted); font-size: 1.1rem; margin-top: 0.75rem; max-width: 34rem; }
+  main { flex: 1; padding: 1.5rem 0 3rem; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem;
+    margin-top: 2rem;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.5rem;
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .card:hover { transform: translateY(-3px); border-color: var(--accent); }
+  .card .num { font-size: 0.75rem; color: var(--accent); letter-spacing: 0.1em; }
+  .card h2 { font-size: 1.1rem; margin: 0.5rem 0 0.35rem; }
+  .card p { font-size: 0.9rem; color: var(--muted); }
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 1.5rem 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="badge">我的个人主页</span>
+      <h1>你好，我是 <span>ljx</span>。</h1>
+      <p class="lead">这是我的个人网站。在这里记录想法、分享项目，也欢迎大家随时联系我。</p>
+    </header>
+
+    <main>
+      <div class="grid">
+        <a class="card" href="#about">
+          <div class="num">01</div>
+          <h2>关于我</h2>
+          <p>简单介绍一下自己，以及我正在做的事情。</p>
+        </a>
+        <a class="card" href="#projects">
+          <div class="num">02</div>
+          <h2>项目</h2>
+          <p>我做过并愿意分享的一些作品。</p>
+        </a>
+        <a class="card" href="#blog">
+          <div class="num">03</div>
+          <h2>博客</h2>
+          <p>随笔、笔记和一些思考的记录。</p>
+        </a>
+        <a class="card" href="mailto:you@example.com">
+          <div class="num">04</div>
+          <h2>联系我</h2>
+          <p>发封邮件，或者在 GitHub 上找到我。</p>
+        </a>
+      </div>
+    </main>
+
+    <footer>
+      用 HTML 搭建，托管在 <a href="https://pages.github.com/">GitHub Pages</a> 上。
+    </footer>
+  </div>
+</body>
+</html>
