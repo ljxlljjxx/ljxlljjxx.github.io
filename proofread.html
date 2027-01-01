@@ -140,65 +140,6 @@
   .main { flex: 1; min-width: 0; padding: 1.8rem 1.8rem 6rem; }
   .paper { max-width: 760px; margin: 0 auto; }
 
-  /* 原稿对照面板 */
-  .viewer {
-    width: 430px; flex: none;
-    position: sticky; top: 3.5rem;
-    height: calc(100vh - 3.5rem);
-    display: flex; flex-direction: column; gap: .5rem;
-    padding: .75rem .8rem .55rem;
-    border-left: 1px solid var(--border);
-    background: var(--surface);
-  }
-  body.viewer-off .viewer { display: none; }
-  .v-head { display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap; }
-  .v-title { font-size: .84rem; font-weight: 600; white-space: nowrap; }
-  .v-sub { font-weight: 400; color: var(--muted); margin-left: .35rem; font-variant-numeric: tabular-nums; }
-  .v-tools { display: flex; align-items: center; gap: .25rem; }
-  .v-btn {
-    min-width: 1.75rem; height: 1.75rem; padding: 0 .42rem;
-    border: 1px solid var(--border); background: var(--bg); color: var(--text);
-    border-radius: 7px; font-size: .86rem; line-height: 1; cursor: pointer;
-    display: inline-flex; align-items: center; justify-content: center;
-  }
-  .v-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-  .v-btn:disabled { opacity: .35; cursor: default; }
-  .v-stage {
-    flex: 1; min-height: 0; overflow: auto; position: relative;
-    border: 1px solid var(--border); border-radius: 10px;
-    background: #e9ebef; overscroll-behavior: contain;
-  }
-  .v-stage img {
-    display: block; width: 100%; max-width: none; height: auto;
-    background: #fff; user-select: none; -webkit-user-drag: none; cursor: zoom-in;
-  }
-  .v-loading {
-    position: absolute; left: 50%; top: .9rem; transform: translateX(-50%);
-    font-size: .76rem; color: var(--muted); background: var(--surface);
-    border: 1px solid var(--border); border-radius: 999px; padding: .1rem .7rem; white-space: nowrap;
-  }
-  .v-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .74rem; color: var(--muted); }
-  .v-range { white-space: nowrap; }
-  .v-range b { color: var(--accent); font-weight: 600; }
-  .v-range.outside b { color: var(--amber); }
-  .v-pct { font-variant-numeric: tabular-nums; }
-  .v-tip { flex: 1; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .v-backdrop { display: none; }
-  @media (prefers-color-scheme: dark) { .v-stage { background: #0c0f14; } }
-  @media (max-width: 1240px) {
-    .viewer {
-      position: fixed; top: 0; right: 0; bottom: 0; z-index: 55;
-      width: min(440px, 100vw); height: 100vh; height: 100dvh;
-      border-left: 1px solid var(--border);
-      box-shadow: var(--shadow-lg);
-      padding-top: .8rem;
-    }
-    body.viewer-on .v-backdrop {
-      display: block; position: fixed; inset: 0; z-index: 50;
-      background: rgba(10, 12, 18, .45);
-    }
-  }
-
   .notice {
     font-size: .86rem; color: var(--amber); background: var(--amber-bg);
     border-radius: 10px; padding: .6rem .9rem; margin-bottom: 1.2rem; line-height: 1.6;
@@ -408,7 +349,6 @@
       <div class="tabs" id="tabs"></div>
       <div class="right">
         <span class="save-hint" id="save-hint"></span>
-        <button class="btn on" id="btn-viewer" title="显示 / 隐藏原稿面板（快捷键 V）" aria-pressed="true">原稿</button>
         <button class="btn" id="btn-undo" title="撤销上一步（⌘/Ctrl + Z）" disabled>撤销</button>
         <button class="btn" id="btn-send" title="复制本篇校对结果，粘贴到 WorkBuddy 对话里发给 AI">发给 AI</button>
         <button class="btn primary" id="btn-export">导出终稿</button>
@@ -431,36 +371,11 @@
     <main class="main">
       <div id="banner"></div>
       <div class="tip">
-        <span>点击正文里黄色的<b>「待核」</b>标记：弹层里先给出 <b>v1 / v2 / v3 三稿读法</b>，点一下即按该稿采用；也可以在下方编辑框里直接改标记前后的文字（识别错误常出在邻近的字上）。框里 <b>{{待核}}</b> 的位置即待核处，选中后直接打字即可替换；把它删掉＝保留原文、去掉提示。需要大改可点「编辑整段原文」。修改对照右侧原稿图，全部自动保存在本机；每校完一篇点右上角<b>「发给 AI」</b>即可把本篇结果复制出来粘贴到对话里，全部改完点<b>「导出终稿」</b>下载。</span>
+        <span>点击正文里黄色的<b>「待核」</b>标记：弹层里先给出 <b>v1 / v2 / v3 三稿读法</b>，点一下即按该稿采用；也可以在下方编辑框里直接改标记前后的文字（识别错误常出在邻近的字上）。框里 <b>{{待核}}</b> 的位置即待核处，选中后直接打字即可替换；把它删掉＝保留原文、去掉提示。需要大改可点「编辑整段原文」。全部自动保存在本机；每校完一篇点右上角<b>「发给 AI」</b>即可把本篇结果复制出来粘贴到对话里，全部改完点<b>「导出终稿」</b>下载。</span>
       </div>
       <div class="paper" id="paper"></div>
     </main>
-
-    <aside class="viewer" id="viewer" aria-label="手稿原页对照">
-      <div class="v-head">
-        <div class="v-title">原稿<span class="v-sub" id="v-sub">第 1 / 73 页</span></div>
-        <div class="v-tools">
-          <button type="button" class="v-btn" id="v-prev" title="上一页（←）">‹</button>
-          <button type="button" class="v-btn" id="v-next" title="下一页（→）">›</button>
-          <button type="button" class="v-btn" id="v-zout" title="缩小">−</button>
-          <button type="button" class="v-btn" id="v-zin" title="放大">＋</button>
-          <button type="button" class="v-btn" id="v-fit" title="适应宽度">适宽</button>
-          <button type="button" class="v-btn" id="v-full" title="全屏放大对照">⤢</button>
-          <button type="button" class="v-btn" id="v-close" title="收起原稿面板">×</button>
-        </div>
-      </div>
-      <div class="v-stage" id="v-stage">
-        <img id="v-img" alt="手稿原页" draggable="false" title="点击全屏放大">
-        <div class="v-loading" id="v-loading">原稿载入中…</div>
-      </div>
-      <div class="v-foot">
-        <span class="v-range" id="v-range"></span>
-        <span class="v-pct" id="v-pct">100%</span>
-        <span class="v-tip">点图放大 · 滚轮翻看</span>
-      </div>
-    </aside>
   </div>
-  <div class="v-backdrop" id="v-backdrop"></div>
 
   <!-- 待核修正浮层 -->
   <div id="pop" class="pop hidden" role="dialog" aria-label="修正待核文字">
@@ -475,7 +390,6 @@
       <textarea class="pop-edit" id="pop-edit" spellcheck="false" rows="3" aria-label="带上下文的修正文本"></textarea>
       <div class="pop-tip" id="pop-tip"><code>{{待核}}</code> 是待核处：选中后直接打字即可换成正确文字；把它删掉＝保留原文、去掉待核提示。前后的字也能一并修改（框里若还夹着别的 <code>〔待核：…〕</code>，原样留着即可）。</div>
       <div class="pop-foot">
-        <button class="btn small" id="pop-ms" title="放大查看这篇的原稿">看原稿</button>
         <button class="btn small" id="pop-para">编辑整段原文…</button>
         <span class="pop-keys">Enter 应用 · Shift+Enter 换行</span>
         <button class="btn primary small" id="pop-apply">应用</button>
@@ -541,7 +455,6 @@
   </div>
 
   <script src="assets/essays/md.js"></script>
-  <script src="assets/essays/manuscript.js"></script>
   <script>
   (function () {
     'use strict';
@@ -572,7 +485,6 @@
 
     /* ---------- 载入 ---------- */
     function init() {
-      initViewer();
       Promise.all(KEYS.map(function (k) {
         return fetch(COLLS[k].file, { cache: 'no-store' }).then(function (r) {
           if (!r.ok) throw new Error(COLLS[k].file + ' 载入失败（HTTP ' + r.status + '）');
@@ -626,7 +538,6 @@
       renderSidebar();
       renderBanner();
       renderPaper();
-      renderViewer();
       updateProgress();
       try {
         history.replaceState(null, '', '#' + state.coll + (state.n ? '/' + state.n : ''));
@@ -742,139 +653,13 @@
           '<h1 class="p-title">' + titleHTML + '</h1>' +
           '<div class="p-meta">' +
             (e.tk ? '本篇待核 <b>' + e.tk + '</b> 处' : '<span class="done-tag">本篇待核已全部处理 ✓</span>') +
-            '<button class="link-btn" id="btn-ms">对照原稿（' + padRange(MS.range(state.coll, e.n)) + '）</button>' +
             '<button class="link-btn" id="btn-src">编辑本篇源码</button>' +
             '<a class="link-btn" href="essays.html#' + state.coll + '/' + e.n + '" target="_blank" rel="noopener">新窗口预览</a>' +
           '</div>' +
         '</div>' +
         '<div class="prose" id="paper-body">' + body + '</div>';
 
-      $('btn-ms').onclick = openLightbox;
       $('btn-src').onclick = function () { state.srcMode = true; renderPaper(); window.scrollTo(0, 0); };
-    }
-
-    /* ---------- 原稿对照 ---------- */
-    var V = { on: true, page: 1, zoom: 1, coll: null, essay: null, key: '' };
-    var vCache = {};
-
-    function initViewer() {
-      var saved = null;
-      try { saved = localStorage.getItem('essays_viewer_v1'); } catch (e) {}
-      V.on = saved === null ? window.innerWidth >= 1240 : saved === '1';
-      applyViewerState();
-
-      var img = $('v-img');
-      img.addEventListener('load', function () { $('v-loading').classList.add('hidden'); });
-      img.addEventListener('error', function () {
-        $('v-loading').textContent = '原稿载入失败';
-        $('v-loading').classList.remove('hidden');
-      });
-      img.addEventListener('click', openLightbox);
-
-      $('v-prev').onclick = function () { showVPage(V.page - 1); };
-      $('v-next').onclick = function () { showVPage(V.page + 1); };
-      $('v-zin').onclick = function () { setVZoom(V.zoom * 1.25); };
-      $('v-zout').onclick = function () { setVZoom(V.zoom / 1.25); };
-      $('v-fit').onclick = function () { setVZoom(1); };
-      $('v-full').onclick = openLightbox;
-      $('v-close').onclick = function () { toggleViewer(false); };
-      $('v-backdrop').onclick = function () { toggleViewer(false); };
-      $('btn-viewer').onclick = function () { toggleViewer(); };
-    }
-
-    function applyViewerState() {
-      document.body.classList.toggle('viewer-on', V.on);
-      document.body.classList.toggle('viewer-off', !V.on);
-      var b = $('btn-viewer');
-      if (b) {
-        b.classList.toggle('on', V.on);
-        b.setAttribute('aria-pressed', V.on ? 'true' : 'false');
-      }
-    }
-
-    function toggleViewer(force) {
-      V.on = force == null ? !V.on : !!force;
-      try { localStorage.setItem('essays_viewer_v1', V.on ? '1' : '0'); } catch (e) {}
-      applyViewerState();
-      if (V.on) renderViewer();
-    }
-
-    function vRange() {
-      return MS.range(state.coll, state.n);
-    }
-
-    function padRange(r) {
-      return r[0] === r[1] ? '第 ' + r[0] + ' 页' : '第 ' + r[0] + '–' + r[1] + ' 页';
-    }
-
-    function renderViewer() {
-      if (!V.on) return;
-      var cfg = MS.cfg(state.coll);
-      var r = vRange();
-      var changed = (V.coll !== state.coll || V.essay !== state.n);
-      if (changed || V.page < 1 || V.page > cfg.total) V.page = r[0];
-      V.coll = state.coll;
-      V.essay = state.n;
-      showVPage(V.page);
-    }
-
-    function vPreload(p) {
-      var cfg = MS.cfg(state.coll);
-      if (p < 1 || p > cfg.total) return;
-      var k = state.coll + '/' + p;
-      if (vCache[k]) return;
-      var im = new Image();
-      im.src = MS.url(state.coll, p);
-      vCache[k] = im;
-    }
-
-    function showVPage(p) {
-      var cfg = MS.cfg(state.coll);
-      p = Math.min(cfg.total, Math.max(1, p));
-      V.page = p;
-      var img = $('v-img');
-      var key = state.coll + '/' + p;
-      if (V.key !== key) {
-        V.key = key;
-        $('v-loading').textContent = '原稿载入中…';
-        $('v-loading').classList.remove('hidden');
-        img.src = MS.url(state.coll, p);
-        $('v-stage').scrollTop = 0;
-        vPreload(p + 1);
-        vPreload(p - 1);
-      }
-      img.style.width = Math.round(V.zoom * 100) + '%';
-      $('v-pct').textContent = Math.round(V.zoom * 100) + '%';
-      $('v-sub').textContent = '第 ' + p + ' / ' + cfg.total + ' 页';
-      $('v-prev').disabled = p <= 1;
-      $('v-next').disabled = p >= cfg.total;
-      var r = vRange();
-      var rangeEl = $('v-range');
-      rangeEl.innerHTML = '本篇 ' + padRange(r);
-      rangeEl.classList.toggle('outside', p < r[0] || p > r[1]);
-    }
-
-    function setVZoom(z) {
-      V.zoom = Math.min(4, Math.max(1, z));
-      var img = $('v-img');
-      var stage = $('v-stage');
-      var ow = img.clientWidth || stage.clientWidth || 1;
-      var oh = img.clientHeight || 1;
-      var rx = (stage.scrollLeft + stage.clientWidth / 2) / ow;
-      var ry = (stage.scrollTop + stage.clientHeight / 2) / oh;
-      img.style.width = Math.round(V.zoom * 100) + '%';
-      $('v-pct').textContent = Math.round(V.zoom * 100) + '%';
-      stage.scrollLeft = rx * img.clientWidth - stage.clientWidth / 2;
-      stage.scrollTop = ry * img.clientHeight - stage.clientHeight / 2;
-    }
-
-    function openLightbox() {
-      if (!state.n) return;
-      var r = vRange();
-      var p = (V.on && V.page >= r[0] && V.page <= r[1]) ? V.page : r[0];
-      MS.open(state.coll, p, {
-        onChange: function (np) { if (V.on) showVPage(np); }
-      });
     }
 
     /* ---------- 修改与存储 ---------- */
@@ -1463,7 +1248,6 @@
     $('pop-x2').onclick = closePop;
     $('pop-apply').onclick = doApply;
     $('pop-para').onclick = openPara;
-    $('pop-ms').onclick = openLightbox;
     $('pop-back').onclick = function () {
       var pop = $('pop');
       pop.classList.remove('wide');
@@ -1483,7 +1267,6 @@
     });
 
     document.addEventListener('keydown', function (ev) {
-      if (MS.isOpen()) return;
       if (ev.key === 'Escape') {
         if (!$('modal').classList.contains('hidden')) { closeModal(); return; }
         if (!$('send-modal').classList.contains('hidden')) { $('send-modal').classList.add('hidden'); return; }
@@ -1499,9 +1282,6 @@
         return;
       }
       if (editable || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-      if (ev.key === 'ArrowLeft') { if (V.on) { ev.preventDefault(); showVPage(V.page - 1); } return; }
-      if (ev.key === 'ArrowRight') { if (V.on) { ev.preventDefault(); showVPage(V.page + 1); } return; }
-      if (ev.key === 'v' || ev.key === 'V') { ev.preventDefault(); toggleViewer(); }
     });
 
     $('btn-undo').onclick = undo;
