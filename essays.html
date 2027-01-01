@@ -406,7 +406,7 @@
         '</section>' +
         '<div class="coll-grid">' + cards + '</div>' +
         '<div class="tool-strip">' +
-          '<div><b>校对台</b>三稿互校后仍存疑的字句都标成了「待核」，可逐处对照原稿订正、自动保存，改完导出终稿。</div>' +
+          '<div><b>校对台</b>三稿的每一处识别出入都标成了「待核」，可逐处对照原稿订正、自动保存，改完导出终稿。</div>' +
           '<a href="proofread.html">进入校对台 →</a>' +
         '</div>';
     }
@@ -429,7 +429,7 @@
       var footer = '';
       if (pc.footer) {
         var fbody = ES.renderBlocks(pc.footer.src.replace(/^##.*$/m, ''), ctx);
-        footer = '<details class="panel"><summary>待核事项汇总（' + tk + ' 处）</summary>' +
+        footer = '<details class="panel"><summary>标注统计（全书 ' + tk + ' 处）</summary>' +
                  '<div class="panel-body">' + fbody + '</div></details>';
       }
 
