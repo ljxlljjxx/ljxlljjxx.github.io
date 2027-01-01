@@ -466,7 +466,9 @@
       }
       var e = pc.essays[i];
       var ctx = { marker: ES.readMarker };
-      var titleHTML = ES.inline(e.titleSrc, ctx);
+      var titleHTML = ES.inline(e.titleSrc, ctx) +
+        ((e.score || e.scoreTk) ? ' <span class="score" title="老师评分">' + esc(e.score || '') + '</span>' : '') +
+        (e.scoreTk ? ' ' + ES.readMarker(e.scoreTkNote) : '');
       var bodySrc = e.core.split('\n').slice(1).join('\n');
       var body = ES.renderBlocks(bodySrc, ctx);
       var prev = pc.essays[i - 1], next = pc.essays[i + 1];
@@ -482,7 +484,7 @@
         '<article>' +
           '<header class="essay-head">' +
             '<div class="kicker">' + c.name + ' · 第 ' + e.n + ' 篇</div>' +
-            '<h1>' + titleHTML + ' ' + (e.score ? '<span class="score" title="老师评分">' + esc(e.score) + '</span>' : '') + '</h1>' +
+            '<h1>' + titleHTML + '</h1>' +
             '<div class="sub">' +
               '<span>约 ' + e.core.replace(/\s/g, '').length + ' 字</span>' +
               (e.tk ? '<span class="tk-hint">待核 ' + e.tk + ' 处（点击黄色标记查看说明）</span>' : '<span>本文字句已全部核定</span>') +

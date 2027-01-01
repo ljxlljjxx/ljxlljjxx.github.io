@@ -177,15 +177,47 @@
           core = core.slice(0, hr.index);
         }
         var rawTitle = mm[2];
-        var sm = rawTitle.match(/<span\b[^>]*>\s*(\d+(?:\.\d+)?)\s*<\/span>\s*$/);
-        var score = sm ? sm[1] : null;
-        var titleSrc = rawTitle.replace(/<span\b[^>]*>\s*\d+(?:\.\d+)?\s*<\/span>\s*$/, '').trim();
+        /* 分数标签可能出现在篇题之后，也可能后面还跟着针对分数的〔待核〕；
+           分数内容不限纯数字（改写后可能出现 80? / 80[?] 等写法） */
+        var sm = rawTitle.match(/<span\b[^>]*>([^<]*)<\/span>/);
+        var score = null, scoreTk = '', scoreTkNote = '';
+        var titleSrc = rawTitle;
+        var pos = null;
+        if (sm && sm[1].trim()) {
+          var inner = sm[1], scoreTxt = inner.trim();
+          score = scoreTxt;
+          var tBase = 5 + String(mm[1]).length; /* '## 16. ' 中题名在 core 里的起点 */
+          var sSpanStart = tBase + sm.index;
+          var sSpanEnd = sSpanStart + sm[0].length;
+          var dStart = sSpanStart + sm[0].indexOf('>') + 1 + (inner.length - inner.replace(/^\s+/, '').length);
+          var pre = rawTitle.slice(0, sm.index).replace(/\s+$/, '');
+          var post = rawTitle.slice(sm.index + sm[0].length);
+          var pm = post.match(/^(\s*)(〔待核(?:：[^〕]*)?〕)\s*$/);
+          if (pm) {
+            scoreTk = pm[2];
+            var nm = scoreTk.match(/^〔待核(?:：([^〕]*))?〕$/);
+            scoreTkNote = (nm && nm[1]) || '';
+            pos = {
+              spanStart: sSpanStart,
+              spanEnd: sSpanEnd,
+              sStart: dStart,
+              sEnd: dStart + score.length,
+              tkStart: sSpanEnd + pm[1].length,
+              tkEnd: sSpanEnd + pm[1].length + scoreTk.length
+            };
+            post = '';
+          }
+          titleSrc = (pre + post).trim();
+        }
         essays.push({
           n: +mm[1],
           rawTitle: rawTitle,
           titleSrc: titleSrc,
           title: plain(titleSrc),
           score: score,
+          scoreTk: scoreTk,
+          scoreTkNote: scoreTkNote,
+          scorePos: pos,
           start: start,
           end: end,
           src: src,

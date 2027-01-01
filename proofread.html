@@ -467,13 +467,13 @@
     <div class="pop-main">
       <div class="pop-head">
         <span class="pop-tag">待核</span>
-        <span class="pop-hint">对照手稿，直接改下面这段文字（前后文也能改）</span>
+        <span class="pop-hint" id="pop-hint">对照手稿，直接改下面这段文字（前后文也能改）</span>
         <button class="pop-x" id="pop-x" title="关闭 (Esc)">×</button>
       </div>
       <div class="pop-note" id="pop-note"></div>
       <div class="pop-pick hidden" id="pop-pick"></div>
       <textarea class="pop-edit" id="pop-edit" spellcheck="false" rows="3" aria-label="带上下文的修正文本"></textarea>
-      <div class="pop-tip"><code>{{待核}}</code> 是待核处：选中后直接打字即可换成正确文字；把它删掉＝保留原文、去掉待核提示。前后的字也能一并修改（框里若还夹着别的 <code>〔待核：…〕</code>，原样留着即可）。</div>
+      <div class="pop-tip" id="pop-tip"><code>{{待核}}</code> 是待核处：选中后直接打字即可换成正确文字；把它删掉＝保留原文、去掉待核提示。前后的字也能一并修改（框里若还夹着别的 <code>〔待核：…〕</code>，原样留着即可）。</div>
       <div class="pop-foot">
         <button class="btn small" id="pop-ms" title="放大查看这篇的原稿">看原稿</button>
         <button class="btn small" id="pop-para">编辑整段原文…</button>
@@ -691,6 +691,17 @@
       }
     }
 
+    function renderTitle(e, ctx) {
+      var h = ES.inline(e.titleSrc, ctx);
+      if (e.score || e.scoreTk) {
+        h += ' <span class="score" title="老师评分">' + ES.esc(e.score || '') + '</span>';
+      }
+      if (e.scoreTk) {
+        h += ' ' + (ctx && ctx.marker ? ctx.marker(e.scoreTkNote) : e.scoreTk);
+      }
+      return h;
+    }
+
     function renderPaper() {
       var e = currentEssay();
       var paper = $('paper');
@@ -700,7 +711,7 @@
         paper.innerHTML =
           '<div class="paper-head">' +
             '<div class="kicker">' + COLLS[state.coll].name + ' · 第 ' + e.n + ' 篇</div>' +
-            '<h1 class="p-title">' + ES.inline(e.titleSrc, {}) + (e.score ? ' <span class="score">' + ES.esc(e.score) + '</span>' : '') + '</h1>' +
+            '<h1 class="p-title">' + renderTitle(e, {}) + '</h1>' +
           '</div>' +
           '<div class="src-bar">' +
             '<span>源码编辑 · 本篇 Markdown 原文（含标题行）</span>' +
@@ -722,13 +733,13 @@
           return '<button type="button" class="tk-btn" data-i="' + i + '" data-note="' + ES.escAttr(note) + '" title="点击修正（前后文也能改）">待核</button>';
         }
       };
-      var titleHTML = ES.inline(e.titleSrc, ctx);
+      var titleHTML = renderTitle(e, ctx);
       var body = ES.renderBlocks(e.core.split('\n').slice(1).join('\n'), ctx);
 
       paper.innerHTML =
         '<div class="paper-head">' +
           '<div class="kicker">' + COLLS[state.coll].name + ' · 第 ' + e.n + ' 篇</div>' +
-          '<h1 class="p-title">' + titleHTML + (e.score ? ' <span class="score" title="老师评分">' + ES.esc(e.score) + '</span>' : '') + '</h1>' +
+          '<h1 class="p-title">' + titleHTML + '</h1>' +
           '<div class="p-meta">' +
             (e.tk ? '本篇待核 <b>' + e.tk + '</b> 处' : '<span class="done-tag">本篇待核已全部处理 ✓</span>') +
             '<button class="link-btn" id="btn-ms">对照原稿（' + padRange(MS.range(state.coll, e.n)) + '）</button>' +
@@ -942,8 +953,12 @@
       var ls = src.lastIndexOf('\n', o.start - 1) + 1;
       var le = src.indexOf('\n', o.end);
       if (le < 0) le = src.length;
+      var line0 = src.slice(ls, le);
       var cs = ls, i, j, k, q;
-      for (i = o.start - 1; i >= ls; i--) {
+      /* 标题行的 Markdown 前缀（## 5. ）不算正文，不带进编辑框 */
+      var hm = line0.match(/^#{1,4}\s+(?:\d+\.\s+)?/);
+      if (hm) cs = ls + hm[0].length;
+      for (i = o.start - 1; i >= cs; i--) {
         if (SENT_END.test(src.charAt(i))) {
           j = i + 1;
           while (j < o.start && SENT_TAIL.test(src.charAt(j))) j++;
@@ -1101,9 +1116,24 @@
       if (!pc || !pc.pick) return;
       var v = pc.pick.v[k];
       var base = pc.pick.base, sp = pc.pick.span;
-      var edited = $('pop-edit').value !== pc.initVal;
-      var alt = v === null ? base.slice(sp.a, sp.b) : v;
-      var newCore = base.slice(0, sp.a) + alt + base.slice(sp.b, pc.o.start) + base.slice(pc.o.end);
+      var nm = ['v1', 'v2', 'v3'][k];
+      var newCore, msg, edited = $('pop-edit').value !== pc.initVal;
+      if (pc.scoreMode) {
+        var o = pc.o, sc = pc.score;
+        var alt = v === null ? pc.origScore : v;
+        if (alt === '') {
+          newCore = base.slice(0, sc.spanStart).replace(/[ \t]+$/, '') + base.slice(o.end);
+        } else {
+          newCore = base.slice(0, sc.sStart) + alt + base.slice(sc.sEnd, o.start) + base.slice(o.end);
+        }
+        msg = v === null ? '已按 ' + nm + ' 处理（分数不变，去掉标记）'
+          : (v === '' ? '已按 ' + nm + ' 读法：去掉评分' : '已按 ' + nm + ' 读法：评分改为 ' + alt);
+      } else {
+        var alt2 = v === null ? base.slice(sp.a, sp.b) : v;
+        newCore = base.slice(0, sp.a) + alt2 + base.slice(sp.b, pc.o.start) + base.slice(pc.o.end);
+        msg = v === null ? '已按 ' + nm + ' 处理（同正文，去掉标记）'
+          : (v === '' ? '已按 ' + nm + ' 读法：删去此处文字' : '已按 ' + nm + ' 读法应用');
+      }
       if (newCore === base) { closePop(); toast('未做修改', null); return; }
       pushUndo();
       setCore(state.coll, pc.e.n, newCore);
@@ -1111,9 +1141,6 @@
       closePop();
       renderAll();
       var ne = currentEssay();
-      var nm = ['v1', 'v2', 'v3'][k];
-      var msg = v === null ? '已按 ' + nm + ' 处理（同正文，去掉标记）'
-        : (v === '' ? '已按 ' + nm + ' 读法：删去此处文字' : '已按 ' + nm + ' 读法应用');
       if (edited) msg += '（编辑框里的手改未采用）';
       if (tkTotal(state.pc) === 0) toast('全部待核已处理完成 🎉', null);
       else toast(msg, nextAction(ne, pc.i));
@@ -1126,26 +1153,49 @@
       var i = parseInt(btn.getAttribute('data-i'), 10);
       var o = offs[i];
       if (!o) { toast('标记已变化，请刷新本篇', null); return; }
-      var sl = sliceContext(e.core, o);
+      var sl, pick;
+      var sp = e.scorePos;
+      var isScore = !!(e.scoreTk && sp && o.start === sp.tkStart);
       var curNotes = offs.map(function (x) { return x.note; });
-      var pick = pickRow(e, o, i, curNotes);
-      if (pick && (pick.span.a < sl.cs || pick.span.b > o.start)) pick = null;
-      state.popCtx = { i: i, o: o, e: e, btn: btn, para: null, cs: sl.cs, ce: sl.ce, pick: pick };
+      pick = pickRow(e, o, i, curNotes);
+      if (isScore) {
+        sl = { cs: sp.spanStart, ce: o.end };
+        if (pick && (pick.span.a < sp.sStart || pick.span.b > sp.sEnd)) pick = null;
+      } else {
+        sl = sliceContext(e.core, o);
+        if (pick && (pick.span.a < sl.cs || pick.span.b > o.start)) pick = null;
+      }
+      state.popCtx = {
+        i: i, o: o, e: e, btn: btn, para: null, cs: sl.cs, ce: sl.ce, pick: pick,
+        scoreMode: isScore, score: isScore ? sp : null, origScore: e.score || ''
+      };
 
       var pop = $('pop');
       pop.classList.remove('hidden', 'wide');
       pop.querySelector('.pop-main').classList.remove('hidden');
       pop.querySelector('.pop-para').classList.add('hidden');
       $('pop-note').textContent = o.note || '原稿字迹难辨，需对照扫描件确认。';
+      if (isScore) {
+        $('pop-hint').textContent = '这里待核的是篇题后的评分：输入正确分数，或用下面三稿读法快选';
+        $('pop-tip').innerHTML = '评分待核：直接改数字后按「应用」；<b>留空</b>＝去掉这个分数及待核标记。上面的三稿读法按钮会按所选稿的分数改写并去掉标记。';
+      } else {
+        $('pop-hint').textContent = '对照手稿，直接改下面这段文字（前后文也能改）';
+        $('pop-tip').innerHTML = '<code>{{待核}}</code> 是待核处：选中后直接打字即可换成正确文字；把它删掉＝保留原文、去掉待核提示。前后的字也能一并修改（框里若还夹着别的 <code>〔待核：…〕</code>，原样留着即可）。';
+      }
       renderPick(pick);
       var ta = $('pop-edit');
-      ta.value = e.core.slice(sl.cs, o.start) + PH + e.core.slice(o.end, sl.ce);
+      if (isScore) {
+        ta.value = e.score || '';
+      } else {
+        ta.value = e.core.slice(sl.cs, o.start) + PH + e.core.slice(o.end, sl.ce);
+      }
       state.popCtx.initVal = ta.value;
       ta.scrollTop = 0;
       fitEdit();
       positionPop(btn);
       setTimeout(function () {
         ta.focus();
+        if (isScore) { ta.setSelectionRange(0, ta.value.length); return; }
         var at = ta.value.indexOf(PH);
         if (at >= 0) ta.setSelectionRange(at, at + PH.length);
         else ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -1176,10 +1226,42 @@
       state.popCtx = null;
     }
 
+    function scoreValid(v) {
+      return /^[0-9]{1,3}(?:\.[0-9]+)?[?？]?$/.test(v) || /^\[[?？]\]$/.test(v);
+    }
+
+    function applyScore(pc, raw) {
+      var base = pc.e.core, sp = pc.score, o = pc.o;
+      var v = raw.trim();
+      if (v === pc.origScore) { closePop(); toast('未做修改', null); return; }
+      if (v !== '' && !scoreValid(v)) { toast('分数请填数字（如 82），或留空去掉评分', null); return; }
+      var newCore;
+      if (v === '') {
+        newCore = base.slice(0, sp.spanStart).replace(/[ \t]+$/, '') + base.slice(o.end);
+      } else {
+        newCore = base.slice(0, sp.sStart) + v + base.slice(sp.sEnd, o.start) + base.slice(o.end);
+      }
+      if (newCore === base) { closePop(); return; }
+      pushUndo();
+      setCore(state.coll, pc.e.n, newCore);
+      persist();
+      closePop();
+      renderAll();
+      var ne = currentEssay();
+      if (tkTotal(state.pc) === 0) {
+        toast('全部待核已处理完成 🎉', null);
+      } else if (v === '') {
+        toast('已去掉评分与待核标记', nextAction(ne, pc.i));
+      } else {
+        toast('评分已改为 ' + v, nextAction(ne, pc.i));
+      }
+    }
+
     function doApply() {
       var pc = state.popCtx;
       if (!pc) return;
       var raw = $('pop-edit').value;
+      if (pc.scoreMode) { applyScore(pc, raw); return; }
       var kept = raw.indexOf(PH) >= 0;
       var slice = raw.split(PH).join(pc.o.raw);
       var newCore = pc.e.core.slice(0, pc.cs) + slice + pc.e.core.slice(pc.ce);
