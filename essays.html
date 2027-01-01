@@ -197,12 +197,16 @@
   .toc-num { font-family: ui-monospace, Menlo, monospace; font-size: .78rem; color: var(--muted); width: 1.6rem; flex: none; }
   .toc-title { flex: 1; font-size: .98rem; line-height: 1.5; }
   .toc-right { display: flex; align-items: center; gap: .45rem; flex: none; }
+  .toc-pages { font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
   /* 阅读页 */
   .essay-head { margin-bottom: 1.8rem; padding-bottom: 1.2rem; border-bottom: 1px solid var(--border); }
   .essay-head h1 { font-size: clamp(1.6rem, 4.6vw, 2.15rem); line-height: 1.35; letter-spacing: -0.01em; margin: .45rem 0 .5rem; }
   .essay-head .sub { font-size: .85rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; }
   .tk-hint { color: var(--amber); }
+  .essay-head .sub a { text-decoration: none; }
+  .essay-head .sub a.ms-open { color: var(--accent); font-weight: 600; }
+  .essay-head .sub a.ms-open:hover { text-decoration: underline; }
 
   .prose {
     font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
@@ -303,6 +307,7 @@
   </footer>
 
   <script src="assets/essays/md.js"></script>
+  <script src="assets/essays/manuscript.js"></script>
   <script>
   (function () {
     'use strict';
@@ -420,6 +425,7 @@
           '<span class="toc-num">' + String(e.n).padStart(2, '0') + '</span>' +
           '<span class="toc-title">' + ES.inline(e.titleSrc, ctx) + '</span>' +
           '<span class="toc-right">' +
+            '<span class="toc-pages">' + MS.rangeText(MS.range(k, e.n)).replace('第 ', 'p.').replace(' 页', '') + '</span>' +
             (e.tk ? '<span class="tk-count">待核 ' + e.tk + '</span>' : '') +
             (e.score ? '<span class="score">' + esc(e.score) + '</span>' : '') +
           '</span>' +
@@ -480,7 +486,8 @@
             '<div class="sub">' +
               '<span>约 ' + e.core.replace(/\s/g, '').length + ' 字</span>' +
               (e.tk ? '<span class="tk-hint">待核 ' + e.tk + ' 处（点击黄色标记查看说明）</span>' : '<span>本文字句已全部核定</span>') +
-              '<a href="' + c.pdf + '" target="_blank" rel="noopener" style="text-decoration:none">对照手稿 PDF</a>' +
+              '<a class="ms-open" href="#" data-coll="' + k + '" data-page="' + MS.range(k, e.n)[0] + '">对照原稿（' + MS.rangeText(MS.range(k, e.n)).replace('第 ', 'p.').replace(' 页', '') + '）</a>' +
+              '<a href="' + c.pdf + '" target="_blank" rel="noopener" style="text-decoration:none">手稿 PDF</a>' +
             '</div>' +
           '</header>' +
           '<div class="prose">' + body + '</div>' +
@@ -516,6 +523,12 @@
     }
 
     document.addEventListener('click', function (ev) {
+      var mo = ev.target.closest ? ev.target.closest('.ms-open') : null;
+      if (mo) {
+        ev.preventDefault();
+        MS.open(mo.getAttribute('data-coll'), parseInt(mo.getAttribute('data-page'), 10) || 1);
+        return;
+      }
       var t = ev.target.closest ? ev.target.closest('.tk') : null;
       if (t && t.querySelector('.tk-note')) {
         if (t.closest('a')) ev.preventDefault();
