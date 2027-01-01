@@ -311,6 +311,32 @@
     font-family: ui-monospace, Menlo, monospace; font-size: .92em;
     color: var(--amber); background: var(--amber-bg); padding: .05em .34em; border-radius: 4px;
   }
+  .pop-pick {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .34rem;
+    margin-bottom: .6rem;
+  }
+  .pop-pick-tip { flex-basis: 100%; font-size: .72rem; color: var(--muted); margin-bottom: .1rem; }
+  .pop-pick .pk {
+    display: inline-flex; align-items: baseline; gap: .3rem; max-width: 100%;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 99px; padding: .16rem .58rem; font-size: .8rem; line-height: 1.5; cursor: pointer;
+    transition: border-color .12s, background .12s;
+  }
+  .pop-pick .pk:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .pop-pick .pk:active { transform: translateY(1px); }
+  .pop-pick .pk b { font-size: .7rem; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
+  .pop-pick .pk .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14em; }
+  .pop-pick .pk.same { color: var(--muted); }
+  .pop-pick .pk.same b { color: var(--muted); }
+  .pop-pick .pk.none .txt { font-style: italic; }
+  .send-ta {
+    width: 100%; min-height: 240px; max-height: 46vh; resize: vertical;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: .76rem; line-height: 1.65;
+    padding: .6rem .7rem; border-radius: 9px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    white-space: pre-wrap; outline: none;
+  }
   .pop-ta {
     width: 100%; min-height: 170px; resize: vertical;
     font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -384,6 +410,7 @@
         <span class="save-hint" id="save-hint"></span>
         <button class="btn on" id="btn-viewer" title="显示 / 隐藏原稿面板（快捷键 V）" aria-pressed="true">原稿</button>
         <button class="btn" id="btn-undo" title="撤销上一步（⌘/Ctrl + Z）" disabled>撤销</button>
+        <button class="btn" id="btn-send" title="复制本篇校对结果，粘贴到 WorkBuddy 对话里发给 AI">发给 AI</button>
         <button class="btn primary" id="btn-export">导出终稿</button>
       </div>
     </div>
@@ -404,7 +431,7 @@
     <main class="main">
       <div id="banner"></div>
       <div class="tip">
-        <span>点击正文里黄色的<b>「待核」</b>标记，弹出的是<b>带上下文的编辑框</b>：标记前后的文字都能直接改（识别错误常出在邻近的字上）。框里 <b>{{待核}}</b> 的位置即待核处，选中后直接打字即可替换；把它删掉＝保留原文、去掉提示。需要大改可点「编辑整段原文」。修改对照右侧原稿图，全部自动保存在本机，改完点右上角<b>「导出终稿」</b>下载。</span>
+        <span>点击正文里黄色的<b>「待核」</b>标记：弹层里先给出 <b>v1 / v2 / v3 三稿读法</b>，点一下即按该稿采用；也可以在下方编辑框里直接改标记前后的文字（识别错误常出在邻近的字上）。框里 <b>{{待核}}</b> 的位置即待核处，选中后直接打字即可替换；把它删掉＝保留原文、去掉提示。需要大改可点「编辑整段原文」。修改对照右侧原稿图，全部自动保存在本机；每校完一篇点右上角<b>「发给 AI」</b>即可把本篇结果复制出来粘贴到对话里，全部改完点<b>「导出终稿」</b>下载。</span>
       </div>
       <div class="paper" id="paper"></div>
     </main>
@@ -444,6 +471,7 @@
         <button class="pop-x" id="pop-x" title="关闭 (Esc)">×</button>
       </div>
       <div class="pop-note" id="pop-note"></div>
+      <div class="pop-pick hidden" id="pop-pick"></div>
       <textarea class="pop-edit" id="pop-edit" spellcheck="false" rows="3" aria-label="带上下文的修正文本"></textarea>
       <div class="pop-tip"><code>{{待核}}</code> 是待核处：选中后直接打字即可换成正确文字；把它删掉＝保留原文、去掉待核提示。前后的字也能一并修改（框里若还夹着别的 <code>〔待核：…〕</code>，原样留着即可）。</div>
       <div class="pop-foot">
@@ -496,6 +524,18 @@
         <button class="btn" id="exp-cancel">取消</button>
         <button class="btn" id="exp-current">导出当前集</button>
         <button class="btn primary" id="exp-all">导出全部（两份）</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="send-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="发给 AI">
+    <div class="modal-box">
+      <h3>发给 AI</h3>
+      <p class="sub" id="send-sub"></p>
+      <textarea class="send-ta" id="send-ta" spellcheck="false" readonly></textarea>
+      <div class="modal-actions">
+        <button class="btn" id="send-close">关闭</button>
+        <button class="btn primary" id="send-copy">复制全部</button>
       </div>
     </div>
   </div>
@@ -945,6 +985,140 @@
       return { cs: cs, ce: ce };
     }
 
+    /* 三稿读法数据：每个标记对应 [s, v1, v2, v3]（null=同正文，""=该稿无字） */
+    var varData = null;
+    var varReady = fetch('assets/essays/var.json').then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (j) { varData = j; return j; }).catch(function () { return null; });
+
+    // 在 core 中定位标记左侧的“原文字” S（允许中间隔着 </span> 之类的闭合标签）
+    function locateS(core, o, s) {
+      if (!s) return { a: o.start, b: o.start };
+      var a = o.start - s.length;
+      if (a >= 0 && core.slice(a, o.start) === s) return { a: a, b: o.start };
+      var j = o.start, lt;
+      while (j > 0 && core.charAt(j - 1) === '>') {
+        lt = core.lastIndexOf('<', j - 1);
+        if (lt < 0) break;
+        j = lt;
+        if (j >= s.length && core.slice(j - s.length, j) === s) return { a: j - s.length, b: j };
+      }
+      return null;
+    }
+
+    function sameArr(a, b) {
+      if (a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
+
+    // 当前篇的标记序号 → 初始修订版的标记序号（按 note 序列做 LCS 对齐，抵消已处理的标记）
+    function alignMarks(bn, cn) {
+      var n = bn.length, m = cn.length, i, j;
+      var dp = [];
+      for (i = 0; i <= n; i++) dp.push(new Int32Array(m + 1));
+      for (i = n - 1; i >= 0; i--) {
+        for (j = m - 1; j >= 0; j--) {
+          dp[i][j] = bn[i] === cn[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+      var map = new Int32Array(m);
+      for (j = 0; j < m; j++) map[j] = -1;
+      i = 0; j = 0;
+      while (i < n && j < m) {
+        if (bn[i] === cn[j]) { map[j] = i; i++; j++; }
+        else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+        else j++;
+      }
+      return map;
+    }
+
+    var baseNotesCache = {};
+    function baseNotes(coll, n) {
+      var key = coll + '/' + n;
+      if (baseNotesCache[key]) return baseNotesCache[key];
+      if (!state.raw[coll]) return null;
+      var pc = ES.parseCollection(state.raw[coll]);
+      for (var i = 0; i < pc.essays.length; i++) {
+        if (pc.essays[i].n === n) {
+          var marks = ES.markerOffsets(pc.essays[i].core);
+          var notes = marks.map(function (x) { return x.note; });
+          baseNotesCache[key] = notes;
+          return notes;
+        }
+      }
+      return null;
+    }
+
+    function pickRow(e, o, i, curNotes) {
+      if (!varData || !varData[state.coll]) return null;
+      var arr = varData[state.coll][String(e.n)];
+      if (!arr) return null;
+      var bi = i;
+      var bn = baseNotes(state.coll, e.n);
+      if (bn && !sameArr(bn, curNotes)) {
+        var map = alignMarks(bn, curNotes);
+        bi = map[i];
+      }
+      if (bi == null || bi < 0 || !arr[bi]) return null;
+      var row = arr[bi];
+      var sp = locateS(e.core, o, row[0]);
+      if (!sp) return null;
+      return { span: sp, v: row.slice(1), base: e.core };
+    }
+
+    function shorten(s, n) {
+      s = String(s).replace(/\s+/g, ' ');
+      return s.length > n ? s.slice(0, n - 1) + '…' : s;
+    }
+
+    function renderPick(pick) {
+      var box = $('pop-pick');
+      if (!pick) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      var labs = ['v1', 'v2', 'v3'];
+      // 读法相同的版本合并成一个按钮（与 note 里的写法一致）
+      var groups = [];
+      pick.v.forEach(function (v, k) {
+        var last = groups[groups.length - 1];
+        if (last && last.v === v) last.k.push(k);
+        else groups.push({ v: v, k: [k] });
+      });
+      box.innerHTML = '<span class="pop-pick-tip">原稿三稿读法（点一下即采用）：</span>' +
+        groups.map(function (g, gi) {
+          var who = g.k.map(function (k) { return labs[k]; }).join('、');
+          var v = g.v, cls = 'pk', txt, title;
+          if (v === null) { cls += ' same'; txt = '同正文'; title = '采用 ' + who + ' 的读法：与正文相同（仅去掉待核标记）'; }
+          else if (v === '') { cls += ' none'; txt = '无（删去此处）'; title = '采用 ' + who + ' 的读法：此处无字'; }
+          else { txt = shorten(v, 14); title = '采用 ' + who + ' 的读法：' + v; }
+          return '<button type="button" class="' + cls + '" data-k="' + g.k[0] + '" title="' + ES.escAttr(title) + '">' +
+            '<b>' + who + '</b><span class="txt">' + ES.esc(txt) + '</span></button>';
+        }).join('');
+      box.classList.remove('hidden');
+    }
+
+    function doPick(k) {
+      var pc = state.popCtx;
+      if (!pc || !pc.pick) return;
+      var v = pc.pick.v[k];
+      var base = pc.pick.base, sp = pc.pick.span;
+      var edited = $('pop-edit').value !== pc.initVal;
+      var alt = v === null ? base.slice(sp.a, sp.b) : v;
+      var newCore = base.slice(0, sp.a) + alt + base.slice(sp.b, pc.o.start) + base.slice(pc.o.end);
+      if (newCore === base) { closePop(); toast('未做修改', null); return; }
+      pushUndo();
+      setCore(state.coll, pc.e.n, newCore);
+      persist();
+      closePop();
+      renderAll();
+      var ne = currentEssay();
+      var nm = ['v1', 'v2', 'v3'][k];
+      var msg = v === null ? '已按 ' + nm + ' 处理（同正文，去掉标记）'
+        : (v === '' ? '已按 ' + nm + ' 读法：删去此处文字' : '已按 ' + nm + ' 读法应用');
+      if (edited) msg += '（编辑框里的手改未采用）';
+      if (tkTotal(state.pc) === 0) toast('全部待核已处理完成 🎉', null);
+      else toast(msg, nextAction(ne, pc.i));
+    }
+
     function openPop(btn) {
       var e = currentEssay();
       if (!e) return;
@@ -953,15 +1127,20 @@
       var o = offs[i];
       if (!o) { toast('标记已变化，请刷新本篇', null); return; }
       var sl = sliceContext(e.core, o);
-      state.popCtx = { i: i, o: o, e: e, btn: btn, para: null, cs: sl.cs, ce: sl.ce };
+      var curNotes = offs.map(function (x) { return x.note; });
+      var pick = pickRow(e, o, i, curNotes);
+      if (pick && (pick.span.a < sl.cs || pick.span.b > o.start)) pick = null;
+      state.popCtx = { i: i, o: o, e: e, btn: btn, para: null, cs: sl.cs, ce: sl.ce, pick: pick };
 
       var pop = $('pop');
       pop.classList.remove('hidden', 'wide');
       pop.querySelector('.pop-main').classList.remove('hidden');
       pop.querySelector('.pop-para').classList.add('hidden');
       $('pop-note').textContent = o.note || '原稿字迹难辨，需对照扫描件确认。';
+      renderPick(pick);
       var ta = $('pop-edit');
       ta.value = e.core.slice(sl.cs, o.start) + PH + e.core.slice(o.end, sl.ce);
+      state.popCtx.initVal = ta.value;
       ta.scrollTop = 0;
       fitEdit();
       positionPop(btn);
@@ -1225,6 +1404,7 @@
       if (MS.isOpen()) return;
       if (ev.key === 'Escape') {
         if (!$('modal').classList.contains('hidden')) { closeModal(); return; }
+        if (!$('send-modal').classList.contains('hidden')) { $('send-modal').classList.add('hidden'); return; }
         if (!$('pop').classList.contains('hidden')) closePop();
         return;
       }
@@ -1244,6 +1424,79 @@
 
     $('btn-undo').onclick = undo;
     $('btn-export').onclick = openModal;
+
+    /* ---------- 发给 AI ---------- */
+    function legacyCopy(t) {
+      var ta = document.createElement('textarea');
+      ta.value = t;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
+      document.body.appendChild(ta);
+      var ok = false;
+      try { ta.select(); ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    }
+    function copyText(t) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(t).then(function () { return true; })
+          .catch(function () { return legacyCopy(t); });
+      }
+      return Promise.resolve(legacyCopy(t));
+    }
+
+    function buildSendText() {
+      var e = currentEssay();
+      if (!e) return '';
+      var orig = e.tk;
+      if (state.raw[state.coll]) {
+        var bp = ES.parseCollection(state.raw[state.coll]);
+        for (var i = 0; i < bp.essays.length; i++) {
+          if (bp.essays[i].n === e.n) { orig = bp.essays[i].tk; break; }
+        }
+      }
+      var done = Math.max(0, orig - e.tk);
+      return [
+        '【校对回传｜' + COLLS[state.coll].name + '｜第 ' + e.n + ' 篇】',
+        '本篇待核：原 ' + orig + ' 处 → 已处理 ' + done + ' 处，剩余 ' + e.tk + ' 处；全书剩余 ' +
+          tkTotal(state.pc) + ' / ' + (state.origTotal[state.coll] || 0) + ' 处。',
+        '下面是我校对后的本篇正文（未处理的待核仍以〔待核：…〕标出）：',
+        '',
+        e.core,
+        ''
+      ].join('\n');
+    }
+
+    function openSendModal(txt) {
+      $('send-ta').value = txt;
+      $('send-sub').textContent = '浏览器不允许直接写入剪贴板，请点「复制全部」或手动全选复制，再粘贴到 WorkBuddy 对话里发给 AI。';
+      $('send-modal').classList.remove('hidden');
+      $('send-ta').focus();
+      $('send-ta').select();
+    }
+    function closeSendModal() { $('send-modal').classList.add('hidden'); }
+
+    $('btn-send').onclick = function () {
+      var txt = buildSendText();
+      if (!txt) return;
+      copyText(txt).then(function (ok) {
+        if (ok) toast('已复制本篇校对结果，粘贴到 WorkBuddy 对话里即可', null);
+        else openSendModal(txt);
+      });
+    };
+    $('send-copy').onclick = function () {
+      copyText($('send-ta').value).then(function (ok) {
+        if (ok) { closeSendModal(); toast('已复制，粘贴到 WorkBuddy 对话里即可', null); }
+        else { $('send-ta').select(); toast('请按 ⌘/Ctrl + C 手动复制', null); }
+      });
+    };
+    $('send-close').onclick = closeSendModal;
+    $('send-modal').addEventListener('click', function (ev) { if (ev.target === $('send-modal')) closeSendModal(); });
+    $('pop-pick').addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('.pk') : null;
+      if (!b) return;
+      doPick(parseInt(b.getAttribute('data-k'), 10));
+    });
     $('exp-cancel').onclick = closeModal;
     $('modal').addEventListener('click', function (ev) { if (ev.target === $('modal')) closeModal(); });
     $('exp-current').onclick = function () {
