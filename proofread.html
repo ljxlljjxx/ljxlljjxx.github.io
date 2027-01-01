@@ -280,12 +280,13 @@
   /* 浮层 */
   .pop {
     position: fixed; z-index: 60;
-    width: min(368px, calc(100vw - 24px));
+    width: min(560px, calc(100vw - 24px));
+    max-height: calc(100vh - 24px); overflow-y: auto;
     background: var(--surface); border: 1px solid var(--border);
     border-radius: 14px; padding: .85rem .95rem .8rem;
     box-shadow: var(--shadow-lg);
   }
-  .pop.wide { width: min(600px, calc(100vw - 24px)); }
+  .pop.wide { width: min(720px, calc(100vw - 24px)); }
   .pop-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .45rem; }
   .pop-tag { font-size: .72rem; font-weight: 700; color: var(--amber); background: var(--amber-bg); border-radius: 6px; padding: .08rem .45rem; letter-spacing: .04em; flex: none; }
   .pop-hint { font-size: .78rem; color: var(--muted); flex: 1; }
@@ -297,12 +298,19 @@
     border-radius: 6px; padding: .45rem .6rem; margin-bottom: .6rem;
     max-height: 8.5em; overflow-y: auto;
   }
-  .pop-input {
-    width: 100%; font-size: .96rem; font-family: inherit;
-    padding: .52rem .7rem; border-radius: 9px;
-    border: 1px solid var(--border); background: var(--bg); color: var(--text); outline: none;
+  .pop-edit {
+    width: 100%; min-height: 5.4em; max-height: 42vh; resize: vertical;
+    font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 1rem; line-height: 1.95; letter-spacing: .01em;
+    padding: .5rem .7rem;
+    border-radius: 9px; border: 1px solid var(--border); background: var(--bg); color: var(--text); outline: none;
   }
-  .pop-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .pop-edit:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .pop-tip { font-size: .74rem; color: var(--muted); line-height: 1.6; margin-top: .42rem; }
+  .pop-tip code {
+    font-family: ui-monospace, Menlo, monospace; font-size: .92em;
+    color: var(--amber); background: var(--amber-bg); padding: .05em .34em; border-radius: 4px;
+  }
   .pop-ta {
     width: 100%; min-height: 170px; resize: vertical;
     font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -396,7 +404,7 @@
     <main class="main">
       <div id="banner"></div>
       <div class="tip">
-        <span>点击正文里黄色的<b>「待核」</b>标记，对照<b>右侧原稿图</b>后输入正确文字即可（留空＝删掉标记、保留原文）；需要大改可点「编辑整段原文」。原稿可翻页、放大或点图全屏；所有修改自动保存在本机浏览器，改完点右上角<b>「导出终稿」</b>下载。</span>
+        <span>点击正文里黄色的<b>「待核」</b>标记，弹出的是<b>带上下文的编辑框</b>：标记前后的文字都能直接改（识别错误常出在邻近的字上）。框里 <b>{{待核}}</b> 的位置即待核处，选中后直接打字即可替换；把它删掉＝保留原文、去掉提示。需要大改可点「编辑整段原文」。修改对照右侧原稿图，全部自动保存在本机，改完点右上角<b>「导出终稿」</b>下载。</span>
       </div>
       <div class="paper" id="paper"></div>
     </main>
@@ -432,15 +440,16 @@
     <div class="pop-main">
       <div class="pop-head">
         <span class="pop-tag">待核</span>
-        <span class="pop-hint">对照手稿后输入正确文字</span>
+        <span class="pop-hint">对照手稿，直接改下面这段文字（前后文也能改）</span>
         <button class="pop-x" id="pop-x" title="关闭 (Esc)">×</button>
       </div>
       <div class="pop-note" id="pop-note"></div>
-      <input class="pop-input" id="pop-input" type="text" autocomplete="off" spellcheck="false" placeholder="输入正确文字（留空＝删除此标记，保留原文）">
+      <textarea class="pop-edit" id="pop-edit" spellcheck="false" rows="3" aria-label="带上下文的修正文本"></textarea>
+      <div class="pop-tip"><code>{{待核}}</code> 是待核处：选中后直接打字即可换成正确文字；把它删掉＝保留原文、去掉待核提示。前后的字也能一并修改（框里若还夹着别的 <code>〔待核：…〕</code>，原样留着即可）。</div>
       <div class="pop-foot">
         <button class="btn small" id="pop-ms" title="放大查看这篇的原稿">看原稿</button>
         <button class="btn small" id="pop-para">编辑整段原文…</button>
-        <span class="pop-keys">Enter 应用 · Esc 关闭</span>
+        <span class="pop-keys">Enter 应用 · Shift+Enter 换行</span>
         <button class="btn primary small" id="pop-apply">应用</button>
       </div>
     </div>
@@ -670,7 +679,7 @@
       var ctx = {
         marker: function (note) {
           var i = idx++;
-          return '<button type="button" class="tk-btn" data-i="' + i + '" data-note="' + ES.escAttr(note) + '" title="点击修正">待核</button>';
+          return '<button type="button" class="tk-btn" data-i="' + i + '" data-note="' + ES.escAttr(note) + '" title="点击修正（前后文也能改）">待核</button>';
         }
       };
       var titleHTML = ES.inline(e.titleSrc, ctx);
@@ -858,6 +867,84 @@
     }
 
     /* ---------- 待核浮层 ---------- */
+    var PH = '{{待核}}';
+    var SENT_END = /[。！？!?；;…]/;
+    var SENT_TAIL = /["”’」』）)】]/;
+
+    // i 处是否落在未闭合的 <span ...> 标签内部；是则返回 '<' 的位置
+    function openTagAt(s, i) {
+      var lt = s.lastIndexOf('<', i - 1);
+      if (lt < 0) return -1;
+      return lt > s.lastIndexOf('>', i - 1) ? lt : -1;
+    }
+
+    // 把切片边界外扩到完整的 <span>…</span>，避免用户改字时把标签拆坏
+    function expandTags(s, cs, ce) {
+      var re = /<\/?span\b[^>]*>/gi, m, stack, open, close, guard = 0, changed = true;
+      while (changed && guard++ < 4) {
+        changed = false; stack = []; re.lastIndex = 0;
+        while ((m = re.exec(s))) {
+          if (m[0].charAt(1) !== '/') { stack.push(m.index); continue; }
+          open = stack.pop();
+          if (open == null) continue;
+          close = m.index + m[0].length;
+          if (open < ce && close > cs && !(open >= cs && close <= ce)) {
+            if (open < cs) { cs = open; changed = true; }
+            if (close > ce) { ce = close; changed = true; }
+          }
+        }
+      }
+      return { cs: cs, ce: ce };
+    }
+
+    // 取待核标记所在的那一句（或所在行），供上下文编辑
+    function sliceContext(src, o) {
+      var ls = src.lastIndexOf('\n', o.start - 1) + 1;
+      var le = src.indexOf('\n', o.end);
+      if (le < 0) le = src.length;
+      var cs = ls, i, j, k, q;
+      for (i = o.start - 1; i >= ls; i--) {
+        if (SENT_END.test(src.charAt(i))) {
+          j = i + 1;
+          while (j < o.start && SENT_TAIL.test(src.charAt(j))) j++;
+          cs = j; break;
+        }
+      }
+      var ce = le;
+      for (k = o.end; k < le; k++) {
+        if (SENT_END.test(src.charAt(k))) {
+          q = k + 1;
+          while (q < le && SENT_TAIL.test(src.charAt(q))) q++;
+          ce = q; break;
+        }
+      }
+      var MAX = 90;
+      if (o.start - cs > MAX) cs = o.start - MAX;
+      if (ce - o.end > MAX) ce = o.end + MAX;
+      // 标题行（## 题名 <span>分</span>）：若待核在题名里，就别把评分标签带进来
+      var line = src.slice(ls, le);
+      if (/^#{1,4}\s/.test(line)) {
+        var sc = line.match(/ ?<span\b[^>]*>\s*[\d?\[\]]+\s*<\/span>/);
+        if (sc) {
+          var ss = ls + sc.index, se = ss + sc[0].length;
+          if (o.end <= ss) ce = Math.min(ce, ss);
+          else if (o.start >= se) cs = Math.max(cs, se);
+        }
+      }
+      var lt = openTagAt(src, cs);
+      if (lt >= 0) cs = lt;
+      if (openTagAt(src, ce) >= 0) {
+        var gt = src.indexOf('>', ce);
+        if (gt >= 0 && gt < le) ce = gt + 1;
+      }
+      var ex = expandTags(src, cs, ce);
+      cs = Math.max(0, ex.cs);
+      ce = Math.min(src.length, ex.ce);
+      while (ce > o.end && src.charAt(ce - 1) === ' ') ce--;
+      while (cs < o.start && src.charAt(cs) === ' ') cs++;
+      return { cs: cs, ce: ce };
+    }
+
     function openPop(btn) {
       var e = currentEssay();
       if (!e) return;
@@ -865,17 +952,32 @@
       var i = parseInt(btn.getAttribute('data-i'), 10);
       var o = offs[i];
       if (!o) { toast('标记已变化，请刷新本篇', null); return; }
-      state.popCtx = { i: i, o: o, e: e, btn: btn, para: null };
+      var sl = sliceContext(e.core, o);
+      state.popCtx = { i: i, o: o, e: e, btn: btn, para: null, cs: sl.cs, ce: sl.ce };
 
       var pop = $('pop');
       pop.classList.remove('hidden', 'wide');
       pop.querySelector('.pop-main').classList.remove('hidden');
       pop.querySelector('.pop-para').classList.add('hidden');
       $('pop-note').textContent = o.note || '原稿字迹难辨，需对照扫描件确认。';
-      var input = $('pop-input');
-      input.value = '';
+      var ta = $('pop-edit');
+      ta.value = e.core.slice(sl.cs, o.start) + PH + e.core.slice(o.end, sl.ce);
+      ta.scrollTop = 0;
+      fitEdit();
       positionPop(btn);
-      setTimeout(function () { input.focus(); }, 20);
+      setTimeout(function () {
+        ta.focus();
+        var at = ta.value.indexOf(PH);
+        if (at >= 0) ta.setSelectionRange(at, at + PH.length);
+        else ta.setSelectionRange(ta.value.length, ta.value.length);
+      }, 20);
+    }
+
+    function fitEdit() {
+      var ta = $('pop-edit');
+      ta.style.height = 'auto';
+      var h = Math.min((ta.scrollHeight || 0) + 2, Math.round(window.innerHeight * 0.42));
+      if (h > 0) ta.style.height = h + 'px';
     }
 
     function positionPop(btn) {
@@ -898,9 +1000,12 @@
     function doApply() {
       var pc = state.popCtx;
       if (!pc) return;
-      var val = $('pop-input').value.trim();
+      var raw = $('pop-edit').value;
+      var kept = raw.indexOf(PH) >= 0;
+      var slice = raw.split(PH).join(pc.o.raw);
+      var newCore = pc.e.core.slice(0, pc.cs) + slice + pc.e.core.slice(pc.ce);
+      if (newCore === pc.e.core) { closePop(); toast('未做修改', null); return; }
       pushUndo();
-      var newCore = pc.e.core.slice(0, pc.o.start) + val + pc.e.core.slice(pc.o.end);
       setCore(state.coll, pc.e.n, newCore);
       persist();
       closePop();
@@ -908,8 +1013,10 @@
       var ne = currentEssay();
       if (tkTotal(state.pc) === 0) {
         toast('全部待核已处理完成 🎉', null);
+      } else if (kept) {
+        toast('已保存文字修改（本处待核仍保留）', nextAction(ne, pc.i + 1));
       } else {
-        toast(val ? '已应用修正' : '已移除标记，保留原文', nextAction(ne, pc.i));
+        toast('已应用修正', nextAction(ne, pc.i));
       }
     }
 
@@ -1102,12 +1209,16 @@
       pop.querySelector('.pop-para').classList.add('hidden');
       pop.querySelector('.pop-main').classList.remove('hidden');
       if (state.popCtx) positionPop(state.popCtx.btn);
-      $('pop-input').focus();
+      $('pop-edit').focus();
     };
     $('pop-para-save').onclick = savePara;
-    $('pop-input').addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter') { ev.preventDefault(); doApply(); }
-      if (ev.key === 'Escape') { ev.preventDefault(); closePop(); }
+    $('pop-edit').addEventListener('input', fitEdit);
+    $('pop-edit').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); closePop(); return; }
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ev.keyCode !== 229) {
+        ev.preventDefault();
+        doApply();
+      }
     });
 
     document.addEventListener('keydown', function (ev) {
