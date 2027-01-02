@@ -791,6 +791,173 @@
       return r.ok ? r.json() : null;
     }).then(function (j) { varData = j; return j; }).catch(function () { return null; });
 
+    /* ---------- 三稿原文：用于把读法精确对齐到正文位置 ---------- */
+    var DRAFT_FILES = {
+      chuzhong: ['assets/essays/drafts/cz_v1.md', 'assets/essays/drafts/cz_v2.md', 'assets/essays/drafts/cz_v3.md'],
+      chusan:   ['assets/essays/drafts/cx_v1.md', 'assets/essays/drafts/cx_v2.md', 'assets/essays/drafts/cx_v3.md']
+    };
+    var draftData = {};
+    Object.keys(DRAFT_FILES).forEach(function (c) {
+      draftData[c] = [];
+      DRAFT_FILES[c].forEach(function (f, k) {
+        fetch(f).then(function (r) { return r.ok ? r.text() : ''; })
+          .then(function (tx) { draftData[c][k] = tx; })
+          .catch(function () { draftData[c][k] = ''; });
+      });
+    });
+
+    function draftEssayPlain(coll, n, k) {
+      var src = draftData[coll] && draftData[coll][k];
+      if (!src) return null;
+      draftEssayPlain._c = draftEssayPlain._c || {};
+      var key = coll + '/' + n + '/' + k;
+      if (draftEssayPlain._c[key] !== undefined) return draftEssayPlain._c[key];
+      var re = new RegExp('\\n## ' + n + '\\. [^\\n]*\\n([\\s\\S]*?)(?=\\n## \\d+\\. |$)');
+      var m = re.exec(src);
+      var s = m ? m[0].replace(/<span[^>]*>/g, '').replace(/<\/span>/g, '').replace(/〔待核[^〕]*〕/g, '') : null;
+      draftEssayPlain._c[key] = s;
+      return s;
+    }
+
+    // core → 纯文本（去 span 标签与待核标记），map[plainIdx] = rawIdx
+    function plainifyCore(e) {
+      if (e._plain && e._plainKey === e.core) return { plain: e._plain, map: e._pmap };
+      var core = e.core;
+      var re = /<span[^>]*>|<\/span>|〔待核[^〕]*〕/g, m, out = [], map = [], last = 0, j;
+      while ((m = re.exec(core))) {
+        for (j = last; j < m.index; j++) { out.push(core.charAt(j)); map.push(j); }
+        last = m.index + m[0].length;
+      }
+      for (j = last; j < core.length; j++) { out.push(core.charAt(j)); map.push(j); }
+      e._plain = out.join(''); e._pmap = map; e._plainKey = core;
+      return { plain: e._plain, map: e._pmap };
+    }
+
+    // 边界回退：试 L=0（插入）..pm-floor，要求替换段两侧文字与稿文吻合（2 字边界）
+    function spanL(plain, pm, Dp, idx, floor) {
+      for (var L = 0; L <= pm - floor; L++) {
+        var a = pm - L, ok = true;
+        for (var off = 1; off <= 2; off++) {
+          var ca = a - off >= 0 ? plain.charAt(a - off) : '';
+          var cb = idx - off >= 0 ? Dp.charAt(idx - off) : '';
+          if (ca !== cb) { ok = false; break; }
+        }
+        if (ok) return L;
+      }
+      return -1;
+    }
+
+    // 对整篇所有标记求各稿读法的精确替换区间（raw 坐标）
+    function alignEssaySpans(e, curNotes) {
+      if (!varData || !varData[state.coll]) return null;
+      var arr = varData[state.coll][String(e.n)];
+      if (!arr) return null;
+      var notesKey = curNotes.join('\u0001');
+      if (e._align && e._alignKey === e.core && e._alignNotes === notesKey) return e._align;
+      var bn = baseNotes(state.coll, e.n);
+      if (!bn) return null;
+      var biList = alignMarks(bn, curNotes);
+      var offs = ES.markerOffsets(e.core);
+      var pf = plainifyCore(e);
+      var plain = pf.plain, map = pf.map;
+      function countPlain(raw) {
+        var lo = 0, hi = map.length;
+        while (lo < hi) { var mid = (lo + hi) >> 1; if (map[mid] < raw) lo = mid + 1; else hi = mid; }
+        return lo;
+      }
+      var pms = offs.map(function (o2) { return countPlain(o2.start); });
+      var titleEnd = e.core.indexOf('\n\n');
+      var out = [];
+      var exp = [0, 0, 0];
+      for (var j = 0; j < offs.length; j++) {
+        var bi = biList[j];
+        var row = bi != null && bi >= 0 ? arr[bi] : null;
+        var rec = { spans: [null, null, null], conf: ['low', 'low', 'low'], full: {} };
+        var pm = pms[j];
+        var floor = j ? pms[j - 1] : 0;
+        if (offs[j].start < titleEnd) { out.push(rec); continue; }  // 标题/评分标记走专用路径
+        for (var k = 0; k < 3; k++) {
+          var Dp = draftEssayPlain(state.coll, e.n, k);
+          if (!Dp) continue;
+          var R = row ? row[k + 1] : null;
+          if (R == null) {
+            var ctx = plain.substr(pm, 10);
+            if (ctx) {
+              var p2 = Dp.indexOf(ctx, Math.max(0, exp[k] - 10));
+              if (p2 >= 0) exp[k] = p2;
+            }
+            continue;
+          }
+          var got = null, fullTxt = null;
+          var oStart = offs[j].start;
+          function okSpan(L) {
+            if (L < 0 || pm - L < floor) return null;
+            var a = L === 0 ? oStart : map[pm - L];
+            if (a == null || a < 0 || a > oStart) return null;
+            if (e.core.slice(a, oStart).indexOf('<') >= 0) return null;  // 不许跨标签
+            return { a: a, b: oStart };
+          }
+          if (R === '') {
+            var ctx2 = plain.substr(pm, 8);
+            if (ctx2) {
+              var from = Math.max(0, exp[k] - 10), q = -1, tries = 0;
+              while ((q = Dp.indexOf(ctx2, from)) >= 0 && tries < 6) {
+                var L0 = spanL(plain, pm, Dp, q, floor);
+                var s0 = okSpan(L0);
+                if (s0) { got = s0; got.exp = q; break; }
+                from = q + 1; tries++;
+              }
+            }
+          } else if (R.charAt(R.length - 1) === '…' && Dp.indexOf(R) < 0 && R.length > 4) {
+            // 截断读法：按前缀定位并从稿文恢复全文
+            var pre = R.slice(0, -1);
+            var from2 = Math.max(0, exp[k] - 10), p3 = -1, t2 = 0;
+            while ((p3 = Dp.indexOf(pre, from2)) >= 0 && t2 < 6) {
+              var L1 = spanL(plain, pm, Dp, p3, floor);
+              var s1 = okSpan(L1);
+              if (s1) {
+                var after = plain.substr(pm, 8), qe = -1;
+                for (var q3 = p3 + pre.length; q3 <= p3 + pre.length + 220; q3++) {
+                  if (Dp.substr(q3, 8) === after) { qe = q3; break; }
+                }
+                if (qe >= 0) { got = s1; got.exp = qe; fullTxt = Dp.slice(p3, qe); }
+                break;
+              }
+              from2 = p3 + 1; t2++;
+            }
+          } else {
+            var from3 = Math.max(0, exp[k] - 10), p4 = -1, t3 = 0;
+            while ((p4 = Dp.indexOf(R, from3)) >= 0 && t3 < 10) {
+              var L2 = spanL(plain, pm, Dp, p4, floor);
+              var s2 = okSpan(L2);
+              if (s2) { got = s2; got.exp = p4 + R.length; break; }
+              from3 = p4 + 1; t3++;
+            }
+            if (!got) {
+              var esc = R.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
+              var sub = Dp.substr(Math.max(0, exp[k] - 10), R.length * 3 + 400);
+              var m3 = new RegExp(esc).exec(sub);
+              if (m3) {
+                var p5 = Math.max(0, exp[k] - 10) + m3.index;
+                var L3 = spanL(plain, pm, Dp, p5, floor);
+                var s3 = okSpan(L3);
+                if (s3) { got = s3; got.exp = p5 + R.length; }
+              }
+            }
+          }
+          if (got) {
+            rec.spans[k] = { a: got.a, b: got.b };
+            rec.conf[k] = fullTxt != null ? 'full' : 'high';
+            if (fullTxt != null) rec.full[k] = fullTxt;
+            exp[k] = got.exp;
+          }
+        }
+        out.push(rec);
+      }
+      e._align = out; e._alignKey = e.core; e._alignNotes = notesKey;
+      return out;
+    }
+
     // 在 core 中定位标记左侧的“原文字” S（允许中间隔着 </span> 之类的闭合标签）
     function locateS(core, o, s) {
       if (!s) return { a: o.start, b: o.start };
@@ -862,9 +1029,17 @@
       }
       if (bi == null || bi < 0 || !arr[bi]) return null;
       var row = arr[bi];
-      var sp = locateS(e.core, o, row[0]);
-      if (!sp) return null;
-      return { span: sp, v: row.slice(1), base: e.core };
+      var align = alignEssaySpans(e, curNotes);
+      var spans = [null, null, null], conf = ['low', 'low', 'low'], full = {};
+      if (align && align[i]) {
+        spans = align[i].spans; conf = align[i].conf;
+        if (align[i].full) full = align[i].full;
+      }
+      var v = row.slice(1);
+      for (var k = 0; k < 3; k++) {
+        if (full[k] != null) v[k] = full[k];
+      }
+      return { spans: spans, conf: conf, v: v, base: e.core };
     }
 
     function shorten(s, n) {
@@ -900,7 +1075,7 @@
       var pc = state.popCtx;
       if (!pc || !pc.pick) return;
       var v = pc.pick.v[k];
-      var base = pc.pick.base, sp = pc.pick.span;
+      var base = pc.pick.base, sp = pc.pick.spans ? pc.pick.spans[k] : null;
       var nm = ['v1', 'v2', 'v3'][k];
       var newCore, msg, edited = $('pop-edit').value !== pc.initVal;
       if (pc.scoreMode) {
@@ -914,10 +1089,26 @@
         msg = v === null ? '已按 ' + nm + ' 处理（分数不变，去掉标记）'
           : (v === '' ? '已按 ' + nm + ' 读法：去掉评分' : '已按 ' + nm + ' 读法：评分改为 ' + alt);
       } else {
-        var alt2 = v === null ? base.slice(sp.a, sp.b) : v;
-        newCore = base.slice(0, sp.a) + alt2 + base.slice(sp.b, pc.o.start) + base.slice(pc.o.end);
-        msg = v === null ? '已按 ' + nm + ' 处理（同正文，去掉标记）'
-          : (v === '' ? '已按 ' + nm + ' 读法：删去此处文字' : '已按 ' + nm + ' 读法应用');
+        if (v === null) {
+          newCore = base.slice(0, pc.o.start) + base.slice(pc.o.end);
+          msg = '已按 ' + nm + ' 处理（同正文，去掉标记）';
+        } else if (!sp || pc.pick.conf[k] === 'low') {
+          var ta2 = $('pop-edit');
+          if (v === '') {
+            $('pop-tip').innerHTML = '该稿此处无字（删去）：未能自动对齐范围，请在编辑框中把此处多出的文字删掉，再按「应用」。';
+            ta2.focus();
+          } else {
+            ta2.value = ta2.value.split(PH).join(v);
+            pc.initVal = ta2.value;
+            fitEdit();
+            $('pop-tip').innerHTML = '该读法未能与稿文精确对齐，已填入编辑框：请核对前后文，多余的旧字请手动删去，再按「应用」。';
+            ta2.focus();
+          }
+          return;
+        } else {
+          newCore = base.slice(0, sp.a) + v + base.slice(sp.b, pc.o.start) + base.slice(pc.o.end);
+          msg = v === '' ? '已按 ' + nm + ' 读法：删去此处文字' : '已按 ' + nm + ' 读法应用';
+        }
       }
       if (newCore === base) { closePop(); toast('未做修改', null); return; }
       pushUndo();
@@ -945,10 +1136,14 @@
       pick = pickRow(e, o, i, curNotes);
       if (isScore) {
         sl = { cs: sp.spanStart, ce: o.end };
-        if (pick && (pick.span.a < sp.sStart || pick.span.b > sp.sEnd)) pick = null;
       } else {
         sl = sliceContext(e.core, o);
-        if (pick && (pick.span.a < sl.cs || pick.span.b > o.start)) pick = null;
+        if (pick && pick.spans) {
+          for (var kk = 0; kk < 3; kk++) {
+            var sk = pick.spans[kk];
+            if (sk && (sk.a < sl.cs || sk.b > o.start || sk.b !== o.start)) pick.spans[kk] = null;
+          }
+        }
       }
       state.popCtx = {
         i: i, o: o, e: e, btn: btn, para: null, cs: sl.cs, ce: sl.ce, pick: pick,
